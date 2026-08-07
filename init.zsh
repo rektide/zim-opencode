@@ -7,13 +7,25 @@ _zo_bin="${0:A:h}/bin"
 unset _zo_bin
 
 # framing by-way-of zim-mise, passing in directory holding the script
-(( ${+commands[opencode]} )) && () {
+(( ${+commands[opencode]} )) && [[ -x ${commands[opencode]} ]] && () {
   local command=${commands[opencode]}
 
-    # generating completions
+  # Publish only complete V2 output; retry empty caches left by older versions.
   local compfile=$1/functions/_opencode
-  if [[ ! -e $compfile || $compfile -ot $command ]]; then
-    $command completion >| $compfile
-    print -u2 -PR "* Detected a new version of 'opencode'. Regenerated completions."
+  if [[ ! -s $compfile || $compfile -ot $command ]]; then
+    command mkdir -p -- "${compfile:h}" || return
+    local tempfile
+    tempfile=$(command mktemp "${compfile}.XXXXXX") || return
+    {
+      if "$command" --completions zsh >| "$tempfile" &&
+          [[ -s $tempfile && ! -d $compfile ]] &&
+          command mv -f -- "$tempfile" "$compfile"; then
+        print -u2 -PR "* Detected a new version of 'opencode'. Regenerated completions."
+      else
+        return 1
+      fi
+    } always {
+      command rm -f -- "$tempfile"
+    }
   fi
 } ${0:h}
