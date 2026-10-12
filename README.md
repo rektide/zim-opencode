@@ -7,6 +7,7 @@ Three concerns live in this repo:
 - **[`auth.zsh`](auth.zsh)** — rotate one provider's account in opencode's `auth.json` across multiple identities (default: OpenAI). *Active; sourced on shell load.*
 - **[`init.zsh`](init.zsh)** — generate and cache zsh completions for the `opencode` binary, and put `bin/` on `PATH`. *Zimfw-style; dormant unless loaded via `zmodule`.*
 - **[`bin/opencode-ls`](bin/opencode-ls)** — list opencode processes running in tmux panes (target + pid + cwd), filterable by session/window. *Bash; on `PATH` via `init.zsh`.*
+- **[`bin/reapcode.ts`](bin/reapcode.ts)** — inventory and reap the highest-memory OpenCode process trees, writing a TSV report. *Dependency-free Node.js TypeScript.*
 
 ## `auth.zsh` — provider-scoped account rotation
 
@@ -98,3 +99,16 @@ A window filter requires a session substring. Kill a row with `kill <pid>` (or `
 ## Wiring
 
 `auth.zsh` is sourced via `~/.config/zsh/conf.d/zim-opencode-auth.conf` (symlink), auto-sourced by the user `conf.d` loop. `init.zsh` follows the zimfw `zmodule` convention above.
+
+## `reapcode.ts` — memory-pressure reaper
+
+The command has independent `write` and `read` phases. `write` inventories the largest OpenCode processes, records session titles and directories, and kills their process trees unless dry-run is enabled. It excludes the OpenCode process hosting the current command.
+
+```zsh
+reapcode write -d                 # dry inventory, default top 5
+reapcode write -n 10 -a           # append a report and reap top 10
+reapcode read                     # print ~/openkilled.tsv
+reapcode read -f /tmp/reap.tsv    # print another report
+```
+
+The default report is `~/openkilled.tsv`. `-a` appends a new run without repeating the TSV header. `-n` defaults to `5`.
